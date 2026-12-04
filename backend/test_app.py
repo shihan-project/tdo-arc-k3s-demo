@@ -25,10 +25,10 @@ class BackendHTTP(unittest.TestCase):
 
     def start(self, delay=0):
         self.process = subprocess.Popen(
-            [sys.executable, "-B", "-c", f"import app; app.main('127.0.0.1', {self.port})"],
+            [sys.executable, "-c", f"import app; app.main('127.0.0.1', {self.port})"],
             cwd=self.site,
             env={**os.environ, "TMPDIR": str(self.site), "MESSAGE": "lab",
-                 "STARTUP_DELAY_SECONDS": str(delay)},
+                 "STARTUP_DELAY_SECONDS": str(delay), "PYTHONDONTWRITEBYTECODE": "1"},
             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
         )
         self.addCleanup(self.stop)

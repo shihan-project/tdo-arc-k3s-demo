@@ -42,4 +42,4 @@ jobs:
         run: bash ci/deploy.sh
       - name: Usuń tymczasowe poświadczenia
         if: always()
-        run: rm -rf -- "${RUNNER_TEMP:?}/k3s-oidc"
+        run: rm --recursive --force -- "${RUNNER_TEMP:?}/k3s-oidc"

@@ -31,11 +31,11 @@ jobs:
           CI_RUNNER: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
           GHCR_TOKEN: ${{ github.token }}
         run: |
-          set -eu -o pipefail
+          set -o errexit -o nounset -o pipefail
           case "$COMPONENT" in frontend|backend) ;; *) exit 2 ;; esac
           export DOCKER_CONFIG
-          DOCKER_CONFIG=$(mktemp -d "$RUNNER_TEMP/docker.XXXXXX")
-          trap 'rm -rf "$DOCKER_CONFIG"' EXIT
+          DOCKER_CONFIG=$(mktemp --directory "$RUNNER_TEMP/docker.XXXXXX")
+          trap 'rm --recursive --force -- "$DOCKER_CONFIG"' EXIT
           builder=default
           case "$CI_RUNNER" in
             ubuntu-latest) ;;
@@ -48,13 +48,13 @@ jobs:
           printf 'run=%s runner=%s pod=%s builder=%s sha=%s\n' "$GITHUB_RUN_ID" "$RUNNER_NAME" "${POD_NAME:-hosted}" "$builder" "$GITHUB_SHA"
           printf '%s\n' "$GITHUB_SHA" > "$COMPONENT/REVISION"
           image="ghcr.io/${GITHUB_REPOSITORY,,}-$COMPONENT"
-          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
           unset GHCR_TOKEN
           docker buildx build --builder "$builder" --platform linux/amd64 \
             --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
             --label "org.opencontainers.image.revision=$GITHUB_SHA" --tag "$image:$GITHUB_SHA" \
             --metadata-file "$RUNNER_TEMP/image.json" --push "./$COMPONENT"
-          digest=$(jq -er '.["containerimage.digest"]' "$RUNNER_TEMP/image.json")
+          digest=$(jq --exit-status --raw-output '.["containerimage.digest"]' "$RUNNER_TEMP/image.json")
           [[ $digest =~ ^sha256:[0-9a-f]{64}$ ]]
           echo "image=$image@$digest" >> "$GITHUB_OUTPUT"
           echo "$image@$digest"

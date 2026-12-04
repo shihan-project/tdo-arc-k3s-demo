@@ -16,4 +16,4 @@ jobs:
           K3S_NAMESPACE: ${{ vars.K3S_NAMESPACE }}
           K3S_API_SERVER: ${{ vars.K3S_API_SERVER }}
           K3S_CA_B64: ${{ vars.K3S_CA_B64 }}
-        run: bash ci/with-kubeconfig.sh readonly kubectl -n "$K3S_NAMESPACE" get pods
+        run: bash ci/with-kubeconfig.sh readonly kubectl --namespace "$K3S_NAMESPACE" get pods

@@ -22,7 +22,7 @@ Po pushu na `main` joby `frontend` i `backend` równolegle testują aplikacje i 
 2. W każdym buildzie log zawiera ID runu, `RUNNER_NAME`, pod (lub `hosted`), builder i SHA. Dockerfile uruchamia testy przez loopback jeszcze przed `--push`. Obraz `linux/amd64` dostaje tag równy **pełnemu** `$GITHUB_SHA`; wyjście `image` każdego joba to `ghcr.io/<owner>/<repo>-<frontend|backend>@sha256:…` (małe litery).
 3. **Po pierwszej publikacji właściciel ustawia oba pakiety GHCR jako Public**: Packages → pakiet → Package settings → Change visibility. Publiczne repo nie gwarantuje publicznego pakietu. Sprawdź anonimowy pull po obu digestach z klienta bez logowania. Węzły nie potrzebują `imagePullSecrets`, PAT ani tokena workflow. Pilot `shihan-project/tdo-arc-k3s-starter` tworzy pakiety `tdo-arc-k3s-starter-frontend` i `tdo-arc-k3s-starter-backend`.
 4. Po udostępnieniu puli zabezpiecz `main` regułą ochrony i ustaw **repository variable** `CI_RUNNER=tdo-arc` (Settings → Secrets and variables → Actions → Variables). Uruchom CI dla tego samego SHA. Na ARC `docker buildx create --driver remote` korzysta wyłącznie z uniksowego `BUILDKIT_HOST` prywatnego sidecara BuildKit rootless. Runner wymaga Bash, Git, `jq`, klienta Docker z **systemowo** zainstalowaną wtyczką Buildx oraz `POD_NAME` z Downward API (`metadata.name`). Nie potrzebuje silnika Docker ani gniazda węzła. Dostęp do puli ogranicza prowadzący do zaufanych repozytoriów/workflowów.
-5. Mając otwartą obserwację podów `arc-runners`, uruchom ręcznie `.github/workflows/observe-runner.yml` na chronionym `main`. Job nie pobiera kodu, wypisuje ID i próbę runu, nazwę runnera i poda, po czym czeka 45 s. Zestaw nazwę z `kubectl -n arc-runners get pods -w`. W trybie hosted ten workflow pomija job.
+5. Mając otwartą obserwację podów `arc-runners`, uruchom ręcznie `.github/workflows/observe-runner.yml` na chronionym `main`. Job nie pobiera kodu, wypisuje ID i próbę runu, nazwę runnera i poda, po czym czeka 45 s. Zestaw nazwę z `kubectl --namespace arc-runners get pods --watch`. W trybie hosted ten workflow pomija job.
 
 Jeśli masz `skopeo`, do sprawdzenia widoczności obu manifestów bez poświadczeń wystarczy `skopeo inspect --no-creds --raw "docker://$BACKEND_IMAGE" >/dev/null` i to samo z `$FRONTEND_IMAGE`; zmienne oznaczają pełne adresy po digestach z CI.
 
@@ -40,7 +40,7 @@ To te pliki bezpośrednio definiują joby z `runs-on`. Starterowy `ci.yml` jest 
 Z katalogu głównego kopii, bez klastra:
 
 ```bash
-python3 -B -m unittest discover -s backend -v
+PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover --start-directory backend --verbose
 # Z Nginx, sh, awk, sed i wget w PATH; wolne porty loopback 8080 i 18080:
 sh frontend/test-nginx.sh
 ```
@@ -48,15 +48,15 @@ sh frontend/test-nginx.sh
 Alternatywnie oba pełne buildy wykonują te same testy jako docelowy użytkownik obrazu, bez dodatkowych instalacji (BuildKit; przy pierwszym buildzie potrzebne są publiczne obrazy bazowe). Aby zobaczyć aplikację lokalnie:
 
 ```bash
-docker buildx build --load -t arc-backend:local backend
-docker buildx build --load -t arc-frontend:local frontend
+docker buildx build --load --tag arc-backend:local backend
+docker buildx build --load --tag arc-frontend:local frontend
 docker network create arc-lab
-docker run -d --name backend --network arc-lab --read-only --tmpfs /tmp arc-backend:local
-docker run -d --name frontend --network arc-lab --read-only --tmpfs /tmp \
-  -p 127.0.0.1:18080:8080 arc-frontend:local
-curl -fsS http://127.0.0.1:18080/revision.txt
-curl -fsS http://127.0.0.1:18080/api/version
+docker run --detach --name backend --network arc-lab --read-only --tmpfs /tmp arc-backend:local
+docker run --detach --name frontend --network arc-lab --read-only --tmpfs /tmp \
+  --publish 127.0.0.1:18080:8080 arc-frontend:local
+curl --fail --silent --show-error http://127.0.0.1:18080/revision.txt
+curl --fail --silent --show-error http://127.0.0.1:18080/api/version
 # Otwórz http://127.0.0.1:18080/ w przeglądarce.
-docker rm -f frontend backend
+docker rm --force frontend backend
 docker network rm arc-lab
 ```
