@@ -31,7 +31,7 @@ kubectl get --raw "/api/v1/namespaces/$NS/services/frontend:http/proxy/api/versi
 
 Jedna replika na komponent, etykiety `app: backend|frontend`, port kontenera i obu `ClusterIP` to `http:8080`. Namespace wskazuje opcja `--namespace`, nie YAML. Kontenery działają bez roota, z systemem plików tylko do odczytu, zapisywalnym `/tmp` i bez tokena ServiceAccount. Węzły pobierają obrazy publicznie; domyślne SA i konfiguracja rejestru węzłów nie powinny wstrzykiwać poświadczeń GHCR. Szablon nie instaluje ani nie zmienia izolacji zapewnianej przez prowadzącego.
 
-**Pomiary sond.** Przed `apply` obserwuj `kubectl --namespace "$NS" get pods --watch`. Backend odczeka `20 s` przed nasłuchem; `startupProbe` ma budżet ok. `40 s` (20 × 2 s). Oba Deploymenty mają lokalne `/healthz` na start i liveness (3 błędy co 5 s po starcie) oraz `/readyz` na gotowość (1 błąd co 2 s). Przy obu gotowych komponentach wykonaj kolejno z konta studenta:
+**Pomiary sond.** Przed `apply` obserwuj `kubectl --namespace "$NS" get pods --watch`. Backend odczeka `20 s` przed nasłuchem; startup ma budżet ok. `40 s` (20 × 2 s). Jego sondy HTTP pytają o `/healthz` lub `/readyz`. Frontend pokazuje inny mechanizm: kubelet wykonuje `pidof nginx` dla startu i żywotności, a `test -s /site/index.html` dla gotowości. Requests i limits są różne. Przy obu gotowych komponentach wykonaj kolejno z konta uczestnika:
 
 ```bash
 kubectl --namespace "$NS" get pod --selector app=backend \
