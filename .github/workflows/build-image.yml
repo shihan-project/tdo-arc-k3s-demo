@@ -46,11 +46,10 @@ jobs:
             *) exit 2 ;;
           esac
           printf 'run=%s runner=%s pod=%s builder=%s sha=%s\n' "$GITHUB_RUN_ID" "$RUNNER_NAME" "${POD_NAME:-hosted}" "$builder" "$GITHUB_SHA"
-          printf '%s\n' "$GITHUB_SHA" > "$COMPONENT/REVISION"
           image="ghcr.io/${GITHUB_REPOSITORY,,}-$COMPONENT"
           printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
           unset GHCR_TOKEN
-          docker buildx build --builder "$builder" --platform linux/amd64 \
+          docker buildx build --builder "$builder" --platform linux/amd64 --build-arg "GIT_SHA=$GITHUB_SHA" \
             --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
             --label "org.opencontainers.image.revision=$GITHUB_SHA" --tag "$image:$GITHUB_SHA" \
             --metadata-file "$RUNNER_TEMP/image.json" --push "./$COMPONENT"

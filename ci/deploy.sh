@@ -12,9 +12,15 @@ fi
 k() { kubectl --namespace "$K3S_NAMESPACE" "$@"; }
 k apply --filename k8s/backend-service.yaml --filename k8s/frontend-service.yaml
 apply_image() {
-  # Również przy pierwszym apply API dostaje już właściwy obraz. Jedna rewizja.
-  k set image --local --filename "k8s/$1-deployment.yaml" "$1=$2" --output yaml |
-    k apply --filename -
+  local app=$1 image=$2 existing
+  existing=$(k get deployment "$app" --ignore-not-found --output name)
+  if [[ $existing ]]; then
+    kubectl --namespace "$K3S_NAMESPACE" set image "deployment/$app" "$app=$image"
+  else
+    # Pierwszy deploy w pustej przestrzeni: nigdy nie wysyłaj znacznika example.invalid.
+    k set image --local --filename "k8s/$app-deployment.yaml" "$app=$image" --output yaml |
+      k apply --filename -
+  fi
 }
 apply_image backend "$BACKEND_IMAGE"
 apply_image frontend "$FRONTEND_IMAGE"
