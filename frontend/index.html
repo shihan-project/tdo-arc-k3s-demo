@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="pl">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Moje wydanie na K3s</title>
+<main>
+  <h1>Moje wydanie na K3s</h1>
+  <p>SHA frontendu: <code><!--# include virtual="/revision.txt" --></code></p>
+  <p>Backend: <output id="backend">oczekiwanie na odpowiedź…</output></p>
+</main>
+<script type="module">
+  const output = document.querySelector('#backend');
+  try {
+    const response = await fetch('/api/version');
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const {git_sha, hostname} = await response.json();
+    output.textContent = `${git_sha} (pod: ${hostname})`;
+  } catch {
+    output.textContent = 'Nie udało się pobrać wersji backendu.';
+  }
+</script>
+</html>

@@ -1,0 +1,38 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {contents: read, packages: write}
+concurrency: # Dwa runy nie zmieniają jednocześnie Deploymentów.
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  frontend:
+    uses: ./.github/workflows/build-image.yml
+    with: {component: frontend}
+  backend:
+    uses: ./.github/workflows/build-image.yml
+    with: {component: backend}
+  deploy:
+    needs: [frontend, backend]
+    if: >-
+      vars.CI_RUNNER == 'tdo-arc' && github.ref == 'refs/heads/main' &&
+      github.ref_protected && !github.event.repository.fork &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: tdo-arc
+    environment: lab
+    permissions: {contents: read, id-token: write}
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with: {persist-credentials: false}
+      - name: OIDC → set image po digescie, apply, rollout status, HTTP
+        env:
+          K3S_NAMESPACE: ${{ vars.K3S_NAMESPACE }}
+          K3S_API_SERVER: ${{ vars.K3S_API_SERVER }}
+          K3S_CA_B64: ${{ vars.K3S_CA_B64 }}
+          FRONTEND_IMAGE: ${{ needs.frontend.outputs.image }}
+          BACKEND_IMAGE: ${{ needs.backend.outputs.image }}
+        run: bash ci/with-kubeconfig.sh oidc bash ci/deploy.sh

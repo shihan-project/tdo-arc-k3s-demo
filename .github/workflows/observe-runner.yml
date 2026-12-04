@@ -1,0 +1,13 @@
+name: Obserwacja runnera
+on: workflow_dispatch
+permissions: {}
+jobs:
+  observe:
+    if: github.ref == 'refs/heads/main' && github.ref_protected && !github.event.repository.fork && vars.CI_RUNNER == 'tdo-arc'
+    runs-on: tdo-arc
+    timeout-minutes: 3
+    steps:
+      - name: Znajdź ten pod w arc-runners
+        run: |
+          printf 'run=%s attempt=%s runner=%s pod=%s\n' "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$RUNNER_NAME" "${POD_NAME:?brak Downward API}"
+          sleep 45
