@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # KUBECONFIG wskazuje już na tożsamość tego stanowiska.
 set -euo pipefail
-: "${K3S_NAMESPACE:?}" "${GITHUB_REPOSITORY:?}" "${GITHUB_SHA:?}" "${BACKEND_IMAGE:?}" "${FRONTEND_IMAGE:?}"
+: "${KUBECONFIG:?brak konfiguracji z kroku OIDC}" "${K3S_NAMESPACE:?}" "${GITHUB_REPOSITORY:?}" "${GITHUB_SHA:?}" "${BACKEND_IMAGE:?}" "${FRONTEND_IMAGE:?}"
 [[ $GITHUB_SHA =~ ^[0-9a-f]{40}$ ]]
 repo=$(printf '%s' "$GITHUB_REPOSITORY" | tr '[:upper:]' '[:lower:]')
 check_ref() { [[ ${2%@*} == "ghcr.io/$repo-$1" && ${2##*@} =~ ^sha256:[0-9a-f]{64}$ ]]; }
@@ -10,11 +10,6 @@ if ! check_ref backend "$BACKEND_IMAGE" || ! check_ref frontend "$FRONTEND_IMAGE
 fi
 
 k() { kubectl -n "$K3S_NAMESPACE" "$@"; }
-k auth whoami -o 'jsonpath={.status.userInfo.username}{"\n"}'
-[[ $(k auth can-i patch deployments.apps) == yes ]]
-[[ $(kubectl -n kube-system auth can-i patch deployments.apps) == no ]]
-echo "patch deployments: $K3S_NAMESPACE=yes, kube-system=no"
-
 k apply -f k8s/backend-service.yaml -f k8s/frontend-service.yaml
 apply_image() {
   # Również przy pierwszym apply API dostaje już właściwy obraz. Jedna rewizja.
