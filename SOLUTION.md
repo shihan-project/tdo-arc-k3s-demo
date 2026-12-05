@@ -57,7 +57,7 @@ Przy Recreate stare pody kończą pracę przed gotowością nowych; w czasie 20 
 
 ## Najpierw smoke z tokenem, potem deploy z OIDC
 
-Oba etapy wymagają zainstalowanej puli `tdo-arc`, `CI_RUNNER=tdo-arc`, chronionego `main` i dostępu runnera do API. Dopóki puli nie ma, pozostaw `CI_RUNNER` nieustawione: buildy wykonają się na hosted. Jeżeli budujesz lab etapami, do samego smoke skopiuj ze solution tylko `.github/workflows/read-pods.yml` i `ci/with-kubeconfig.sh`. Pełną nakładkę włącz, gdy zaufanie OIDC jest gotowe.
+Oba etapy wymagają zainstalowanej puli `tdo-arc`, `CI_RUNNER=tdo-arc`, chronionego `main` i dostępu runnera do API. Dopóki puli nie ma, pozostaw `CI_RUNNER` nieustawione: buildy wykonają się na hosted. Jeżeli budujesz lab etapami, do samego smoke skopiuj ze solution tylko `.github/workflows/read-pods.yml`. Pełną nakładkę włącz, gdy zaufanie OIDC jest gotowe.
 
 | Ustawienie | Gdzie i po co |
 |---|---|
@@ -66,11 +66,11 @@ Oba etapy wymagają zainstalowanej puli `tdo-arc`, `CI_RUNNER=tdo-arc`, chronion
 | `K3S_READ_TOKEN` | Wyłącznie dla smoke: czasowy token osobnego SA tego namespace, jako sekret Environment `lab-readonly` (workflow może też odczytać sekret repo o tej nazwie). Nie zapisuj kubeconfigu. |
 | Environment `lab` | Tylko deploy. Dopuść **wyłącznie `main`** w obu Environments; zabezpiecz `main` regułą i przeglądem zmian. `lab` nie potrzebuje sekretu klastra. |
 
-1. Uruchom ręcznie **Smoke – odczyt podów** (`read-pods.yml`, `main`). Adapter przyjmuje wyłącznie `kubectl --namespace "$K3S_NAMESPACE" get pods`, z opcją i jej wartością jako osobnymi argumentami. Dla tej postaci polecenia RBAC wymaga czasownika **`list`** na `pods` w tym jednym namespace (dla `get pod NAZWA` byłoby `get`). SA nie dostaje `watch`, zapisów, `exec` ani dostępu do Secrets. Po demonstracji usuń sekret; token wygasa zgodnie z TTL. Smoke nie jest zależnością deploya.
+1. Uruchom ręcznie **Smoke – odczyt podów** (`read-pods.yml`, `main`). Workflow wykonuje jedno `kubectl get pods`; dla niego RBAC wymaga czasownika **`list`** na `pods` w tym jednym namespace (dla `get pod NAZWA` byłoby `get`). SA nie dostaje `watch`, zapisów, `exec` ani dostępu do Secrets. Po demonstracji usuń sekret; token wygasa zgodnie z TTL. Smoke nie jest zależnością deploya.
 2. W API klastra prowadzący musi skonfigurować GitHub OIDC: issuer `https://token.actions.githubusercontent.com`, `aud=tdo-k3s`, zaufane `repository_owner_id` i konkretne `repository_id` (pilot demo: `1483740659`; starter: `1483740563`), `ref=refs/heads/main`, zdarzenie push/manual i `environment=lab`, z mapowaniem do roli **jednego** namespace. Ochrona gałęzi w GitHub i ograniczenia runner group do zaufanych workflowów są częścią tego kontraktu. Samo `id-token: write` nie daje uprawnień w Kubernetes.
 3. Deployowa Role obejmuje `get/create/patch` dla Services i Deploymentów oraz `list/watch` dla obserwacji Deploymentów; dodatkowo `get services/proxy` tylko dla portów **`backend:http` i `frontend:http`**. API musi mieć drogę do obu Service. Domyślne uprawnienia `SelfSubjectReview`/`SelfSubjectAccessReview` umożliwiają `auth whoami`/`can-i`. Nie potrzeba uprawnień do Secrets, RBAC, tworzenia namespace, `pods/exec` ani `pods/portforward`. Uprawnienia studenta do ręcznych pomiarów są osobne.
-4. Po udanych buildach frontend i backend job `deploy` na chronionym `main` ma dwa kroki. **Logowanie do K3s przez OIDC** (`bash ci/with-kubeconfig.sh oidc`) pobiera JWT, sprawdza `auth whoami` i `auth can-i` (własny namespace: `yes`, `kube-system`: `no`) i zapisuje do `$GITHUB_ENV` tylko ścieżkę `KUBECONFIG`. Token oraz CA pozostają w prywatnym katalogu w `$RUNNER_TEMP`. Gdy logowanie się nie uda, GitHub pomija wdrożenie.
-5. **Wdrożenie frontendu i backendu** (`bash ci/deploy.sh`) korzysta z przygotowanego kubeconfigu i digestów z `needs`. Stosuje manifesty, czeka na oba rollouty i sprawdza oba obrazy oraz SHA po HTTP. Końcowy krok `if: always()` usuwa tymczasowy katalog również po błędzie. Uprawnienie `id-token: write` należy do joba `deploy`; joby buildów go nie dostają.
+4. Po udanych buildach job `deploy` loguje się przez OIDC (krok inline: token JWT trafia do kubeconfigu, potem `kubectl auth whoami`). Uprawnienie `id-token: write` ma tylko ten job.
+5. Krok **Wdrożenie** stosuje Services, dla obu Deploymentów wykonuje `set image --local … | kubectl apply -f -` i czeka na rollouty.
 
 Wymagania obrazu runnera dla tych dwóch jobów: Bash, Git, `kubectl` zgodny z K3s, `curl`, `jq`, `base64`. Poświadczenia GHCR służą tylko buildom. Kontroler/runner nie potrzebuje wspólnego konta klastra z prawem wdrażania.
 

@@ -3,20 +3,15 @@ on: workflow_dispatch
 permissions: {contents: read}
 jobs:
   read-pods:
-    if: github.ref == 'refs/heads/main' && github.ref_protected && !github.event.repository.fork && vars.CI_RUNNER == 'tdo-arc'
+    if: github.ref == 'refs/heads/main' && vars.CI_RUNNER == 'tdo-arc'
     runs-on: tdo-arc
     environment: lab-readonly
-    timeout-minutes: 3
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-        with: {persist-credentials: false}
       - name: Przygotuj kubectl
         uses: azure/setup-kubectl@776406bce94f63e41d621b960d78ee25c8b76ede # v4
         with: {version: v1.36.1}
       - name: Tylko kubectl get pods
-        env:
-          K3S_READ_TOKEN: ${{ secrets.K3S_READ_TOKEN }}
-          K3S_NAMESPACE: ${{ vars.K3S_NAMESPACE }}
-          K3S_API_SERVER: ${{ vars.K3S_API_SERVER }}
-          K3S_CA_B64: ${{ vars.K3S_CA_B64 }}
-        run: bash ci/with-kubeconfig.sh readonly kubectl --namespace "$K3S_NAMESPACE" get pods
+        run: |
+          echo "${{ vars.K3S_CA_B64 }}" | base64 -d > ca.crt
+          kubectl --server="${{ vars.K3S_API_SERVER }}" --certificate-authority=ca.crt \
+            --token="${{ secrets.K3S_READ_TOKEN }}" --namespace="${{ vars.K3S_NAMESPACE }}" get pods

@@ -1,6 +1,3 @@
 *
 !index.html
-!REVISION
-!nginx.conf
-!start-nginx.sh
-!test-nginx.sh
+!default.conf

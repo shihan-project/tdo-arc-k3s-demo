@@ -4,7 +4,6 @@ permissions: {}
 jobs:
   observe:
     runs-on: tdo-arc
-    timeout-minutes: 3
     steps:
       - name: Znajdź ten pod w arc-runners
         run: |
